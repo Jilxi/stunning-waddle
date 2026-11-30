@@ -133,38 +133,47 @@ local textMap = {
 }
 
 local function translateText(text)
+    if type(text) ~= "string" or text == "" then return nil end
+    if text:byte(1) > 127 then return nil end
+
     local mapped = textMap[text]
     if mapped then return mapped end
+
     for key, value in pairs(textMap) do
-        if key:sub(-1) == " " and #text >= #key and text:sub(1, #key) == key then
+        if key:byte(-1) == 32 and #text >= #key and text:sub(1, #key) == key then
             return value .. text:sub(#key + 1)
         end
     end
-    local count = text:match("^(%d+) Selected$")
-    if count then return count .. " 已选择" end
+
+    if text:byte(-1) == 100 then
+        local count = text:match("^(%d+) Selected$")
+        if count then return count .. " 已选择" end
+    end
+
+    return nil
 end
 
 local function translateInstance(obj)
+    if not (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then return end
     pcall(function()
-        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
-            local new = translateText(obj.Text)
-            if new and obj.Text ~= new then obj.Text = new end
-        end
+        local new = translateText(obj.Text)
+        if new and obj.Text ~= new then obj.Text = new end
         if obj:IsA("TextBox") then
-            local new = translateText(obj.PlaceholderText)
-            if new and obj.PlaceholderText ~= new then obj.PlaceholderText = new end
+            local newPlaceholder = translateText(obj.PlaceholderText)
+            if newPlaceholder and obj.PlaceholderText ~= newPlaceholder then
+                obj.PlaceholderText = newPlaceholder
+            end
         end
     end)
 end
 
 local function hookText(obj)
+    if not (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then return end
     pcall(function()
-        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
-            obj:GetPropertyChangedSignal("Text"):Connect(function()
-                local new = translateText(obj.Text)
-                if new and obj.Text ~= new then obj.Text = new end
-            end)
-        end
+        obj:GetPropertyChangedSignal("Text"):Connect(function()
+            local new = translateText(obj.Text)
+            if new and obj.Text ~= new then obj.Text = new end
+        end)
         if obj:IsA("TextBox") then
             obj:GetPropertyChangedSignal("PlaceholderText"):Connect(function()
                 local new = translateText(obj.PlaceholderText)
